@@ -1,15 +1,10 @@
 # Roadmap
 
-- [x] Retention summary card on admin dashboard (links to Data retention)
-- [x] Admin sub-pages render (admin layout now shows child pages)
-- [x] Export jobs page: presets, retry, signed download
-- [ ] Sender domain + export completion/failure emails — blocked: user must set up an email domain they own
-- [ ] Booking confirmation email — blocked on the same email domain
-- [x] Live findings export end-to-end check (verified: signed link, 0 live formula cells)
-- [ ] Admin alert emails for new bookings and security-sync spikes — blocked on email domain
-- [x] Admin role granted to alvo4breezy@gmail.com
-- [x] Bookings summary card on Operations dashboard
-- [x] Admin pages crashing on the preview link (CSRF bootstrap broke in production builds) — fixed
-- [x] Typed admin addresses land on the right page
-- [x] Resend email page opens on its own (was hidden behind Notifications)
-- [x] Security re-scan + regression checks for the Oct 13 fixes
+- [x] Prior admin booking, retention, export-job, routing, and security remediations remain complete.
+- [ ] Repair alert helper and email-template typing issues; confirm preview compiles.
+- [ ] Build admin-only alert settings page and navigation for recipient, spike window, and threshold.
+- [ ] Verify booking, export outcome, and security-sync alert triggers; add focused regression tests.
+- [ ] Run a real findings export and signed CSV check; verify JSON-to-CSV formula sanitization with hostile fixtures.
+- [ ] Apply cohesive, reduced-motion-aware polish across patient and admin screens.
+- [ ] Run targeted/full tests, typecheck/build, browser walkthroughs, and security scan.
+- [ ] Configure owned sender domain and verify real message delivery — blocked until the user supplies a domain they control; do not buy or configure one by assumption.
