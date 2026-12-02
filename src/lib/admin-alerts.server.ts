@@ -128,11 +128,11 @@ export async function maybeSendSyncSpikeAlert(input: {
 
   const windowStart = Math.floor(now / (input.windowMinutes * 60_000));
   const idem = `sync-spike-${windowStart}-${input.windowMinutes}`;
-  const byStatus = rows.reduce<Record<string, number>>((acc, r) => {
-    const k = String((r as { status?: string }).status ?? "unknown");
-    acc[k] = (acc[k] ?? 0) + 1;
-    return acc;
-  }, {});
+  const byStatus: Record<string, number> = {};
+  for (const row of rows as Array<{ status?: string | null }>) {
+    const status = String(row.status ?? "unknown");
+    byStatus[status] = (byStatus[status] ?? 0) + 1;
+  }
   const breakdown = Object.entries(byStatus)
     .map(([k, v]) => `${k} ${v}`)
     .join(" · ");

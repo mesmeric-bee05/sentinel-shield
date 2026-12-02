@@ -23,7 +23,7 @@ const SyncSpikeAlertEmail = ({
 }: SyncSpikeAlertProps) => (
   <Html lang="en" dir="ltr">
     <Head />
-    <Preview>Security sync spike: {failures ?? "?"} failed attempts in {windowMinutes} min</Preview>
+    <Preview>Security sync spike: {fmtFailures(failures)} failed attempts in {String(windowMinutes)} min</Preview>
     <Body style={main}>
       <Container style={container}>
         <Section style={brand}>
@@ -31,7 +31,7 @@ const SyncSpikeAlertEmail = ({
         </Section>
         <Heading style={h1}>Security sync spike detected</Heading>
         <Text style={text}>
-          The findings-sync endpoint logged <strong>{fmtFailures(failures)} failed attempts</strong> in the last {windowMinutes} minutes (threshold {threshold ?? "—"}). Someone may be probing the endpoint without a valid signing secret.
+          The findings-sync endpoint logged <strong>{fmtFailures(failures)} failed attempts</strong> in the last {String(windowMinutes)} minutes (threshold {String(threshold ?? "—")}). Someone may be probing the endpoint without a valid signing secret.
         </Text>
         <Section style={card}>
           <KV label="Window" value={`${windowMinutes} minutes`} />
