@@ -2,6 +2,7 @@
 // Delivery is best-effort and every attempt is logged to `audit_events` so the
 // admin notification history page shows it. Alert settings live in the
 // single-row `admin_alert_settings` table (RLS: admin read/update only).
+import { shouldSendSyncSpikeAlert, syncSpikeAlertIdempotencyKey } from "@/lib/admin-alert-logic";
 
 type Admin = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -28,10 +29,11 @@ async function sendTemplate(opts: {
   templateData: Record<string, unknown>;
   auditEntity: string;
   auditEntityId: string | null;
-}): Promise<void> {
+}): Promise<boolean> {
   const appUrl = (process.env["APP_BASE_URL"] ?? "https://harmony-forge-nexus.lovable.app").replace(/\/$/, "");
   let httpStatus = 0;
   let errMsg: string | null = null;
+  let delivered = false;
   try {
     const res = await fetch(`${appUrl}/lovable/email/transactional/send`, {
       method: "POST",
@@ -45,6 +47,7 @@ async function sendTemplate(opts: {
     });
     httpStatus = res.status;
     if (!res.ok) errMsg = `Send route returned ${res.status}`;
+    else delivered = true;
   } catch (e) {
     errMsg = e instanceof Error ? e.message : String(e);
   }
@@ -66,6 +69,7 @@ async function sendTemplate(opts: {
   } catch {
     // Alert logging must never throw into the caller's flow.
   }
+  return delivered;
 }
 
 /** New-booking alert to the admin address. Fire-and-forget. */
@@ -79,26 +83,30 @@ export async function notifyAdminBooking(input: {
   channel: string;
   reason: string;
 }): Promise<void> {
-  const settings = await getAlertSettings(input.admin);
-  if (!settings?.alert_email) return;
-  const appUrl = (process.env["APP_BASE_URL"] ?? "https://harmony-forge-nexus.lovable.app").replace(/\/$/, "");
-  await sendTemplate({
-    admin: input.admin,
-    templateName: "admin-booking-alert",
-    recipient: settings.alert_email,
-    idempotencyKey: `admin-booking-alert-${input.appointmentId}`,
-    templateData: {
-      patientName: input.patientName,
-      patientEmail: input.patientEmail,
-      providerName: input.providerName,
-      whenLocal: input.whenLocal,
-      channel: input.channel,
-      reason: input.reason,
-      bookingsUrl: `${appUrl}/app/admin/bookings`,
-    },
-    auditEntity: "appointments",
-    auditEntityId: input.appointmentId,
-  });
+  try {
+    const settings = await getAlertSettings(input.admin);
+    if (!settings?.alert_email) return;
+    const appUrl = (process.env["APP_BASE_URL"] ?? "https://harmony-forge-nexus.lovable.app").replace(/\/$/, "");
+    await sendTemplate({
+      admin: input.admin,
+      templateName: "admin-booking-alert",
+      recipient: settings.alert_email,
+      idempotencyKey: `admin-booking-alert-${input.appointmentId}`,
+      templateData: {
+        patientName: input.patientName,
+        patientEmail: input.patientEmail,
+        providerName: input.providerName,
+        whenLocal: input.whenLocal,
+        channel: input.channel,
+        reason: input.reason,
+        bookingsUrl: `${appUrl}/app/admin/bookings`,
+      },
+      auditEntity: "appointments",
+      auditEntityId: input.appointmentId,
+    });
+  } catch {
+    // Booking completion must not depend on settings storage or email delivery.
+  }
 }
 
 /**
@@ -113,48 +121,52 @@ export async function maybeSendSyncSpikeAlert(input: {
   threshold: number;
   nowMs?: number;
 }): Promise<boolean> {
-  const now = input.nowMs ?? Date.now();
-  const since = new Date(now - input.windowMinutes * 60_000).toISOString();
-  const { data: rows, error } = await input.admin
-    .from("security_sync_attempts")
-    .select("status, error, source_ip, received_at")
-    .neq("status", "accepted")
-    .gte("received_at", since)
-    .order("received_at", { ascending: false })
-    .limit(500);
-  if (error || !rows) return false;
-  const failures = rows.length;
-  if (failures < input.threshold) return false;
+  try {
+    const settings = await getAlertSettings(input.admin);
+    if (!settings?.alert_email) return false;
+    const now = input.nowMs ?? Date.now();
+    const since = new Date(now - input.windowMinutes * 60_000).toISOString();
+    const { data: rows, error } = await input.admin
+      .from("security_sync_attempts")
+      .select("status, error, source_ip, received_at")
+      .neq("status", "accepted")
+      .gte("received_at", since)
+      .order("received_at", { ascending: false })
+      .limit(500);
+    if (error || !rows) return false;
+    const failures = rows.length;
+    if (!shouldSendSyncSpikeAlert(failures, input.threshold)) return false;
 
-  const windowStart = Math.floor(now / (input.windowMinutes * 60_000));
-  const idem = `sync-spike-${windowStart}-${input.windowMinutes}`;
-  const byStatus: Record<string, number> = {};
-  for (const row of rows as Array<{ status?: string | null }>) {
-    const status = String(row.status ?? "unknown");
-    byStatus[status] = (byStatus[status] ?? 0) + 1;
+    const byStatus: Record<string, number> = {};
+    for (const row of rows as Array<{ status?: string | null }>) {
+      const status = String(row.status ?? "unknown");
+      byStatus[status] = (byStatus[status] ?? 0) + 1;
+    }
+    const breakdown = Object.entries(byStatus)
+      .map(([k, v]) => `${k} ${v}`)
+      .join(" · ");
+    const latest = rows[0] as { error?: string | null; source_ip?: string | null } | undefined;
+    const appUrl = (process.env["APP_BASE_URL"] ?? "https://harmony-forge-nexus.lovable.app").replace(/\/$/, "");
+
+    return await sendTemplate({
+      admin: input.admin,
+      templateName: "security-sync-spike",
+      recipient: settings.alert_email,
+      idempotencyKey: syncSpikeAlertIdempotencyKey(now, input.windowMinutes),
+      templateData: {
+        windowMinutes: input.windowMinutes,
+        threshold: input.threshold,
+        failures,
+        breakdown,
+        lastError: latest?.error ?? "",
+        lastSourceIp: latest?.source_ip ?? "",
+        auditUrl: `${appUrl}/app/admin/security-sync`,
+      },
+      auditEntity: "security_sync_attempts",
+      auditEntityId: null,
+    });
+  } catch {
+    // Sync responses must not depend on alert settings or email delivery.
+    return false;
   }
-  const breakdown = Object.entries(byStatus)
-    .map(([k, v]) => `${k} ${v}`)
-    .join(" · ");
-  const latest = rows[0] as { error?: string | null; source_ip?: string | null };
-  const appUrl = (process.env["APP_BASE_URL"] ?? "https://harmony-forge-nexus.lovable.app").replace(/\/$/, "");
-
-  await sendTemplate({
-    admin: input.admin,
-    templateName: "security-sync-spike",
-    recipient: (await getAlertSettings(input.admin))?.alert_email ?? "",
-    idempotencyKey: idem,
-    templateData: {
-      windowMinutes: input.windowMinutes,
-      threshold: input.threshold,
-      failures,
-      breakdown,
-      lastError: latest.error ?? "",
-      lastSourceIp: latest.source_ip ?? "",
-      auditUrl: `${appUrl}/app/admin/security-sync`,
-    },
-    auditEntity: "security_sync_attempts",
-    auditEntityId: null,
-  });
-  return true;
 }
