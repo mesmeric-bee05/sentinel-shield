@@ -50,25 +50,29 @@ it would break the core patient flow for booking a non-telemedicine visit.
 | Severity | warn |
 | Resource | `public.has_role`, `public.acquire_slot_hold`, `public.release_slot_hold`, `public.log_audit`, `public.bootstrap_first_admin`, `public.grant_role`, `public.revoke_role`, `public.decide_role_request`, `public.admin_count`, `public.cleanup_expired_holds`, `public.handle_new_user` |
 | Status | **Accepted** |
-| Next review | 2026-09-12 |
+| Next review | 2027-03-19 |
 
 ### Rationale
-Every flagged SECURITY DEFINER function performs its own authorization inside
-the body and must remain callable from the authenticated client role:
+Every SECURITY DEFINER function that stays callable by `authenticated`
+performs its own authorization inside the body:
 
-- `has_role` is referenced by **every RLS policy** that scopes data by role.
-  Revoking `EXECUTE` from `authenticated` would break RLS evaluation for the
-  signed-in user and turn the app into a permanent permission error.
+- `has_role` is referenced by **every RLS policy** that scopes data by role, so
+  it must stay executable by `authenticated`. Since 2026-12-19 it only returns
+  data for `_user_id = auth.uid()` or when the caller is an admin (and for
+  `service_role`); non-admins can no longer probe other users' roles.
 - `acquire_slot_hold` / `release_slot_hold` enforce `auth.uid()` checks and
-  patient-ownership before any write; they are the primary booking primitive
-  called from the patient UI.
-- `grant_role`, `revoke_role`, `decide_role_request` all start with
-  `IF NOT has_role(auth.uid(),'admin') THEN RAISE 'forbidden'` — the function
-  body is the gate.
-- `bootstrap_first_admin` self-protects by returning `false` when any admin
-  already exists, so the first signed-in user can claim the role exactly once.
-- `log_audit`, `admin_count`, `cleanup_expired_holds`, `handle_new_user` are
-  utility helpers with read-only or self-scoped writes.
+  patient ownership before any write. Since 2026-12-19 the hold TTL is clamped
+  to 60–600 seconds, the slot must start within 90 days, slot length is capped
+  at 4 hours, and the provider must be active.
+- `log_audit` sets `actor_id = auth.uid()` and cannot write for another user.
+- `admin_count` only returns the number of admins.
+- `handle_new_user` is a trigger function and is not executable by clients
+  (`REVOKE` from PUBLIC, anon, authenticated).
+
+These functions are now **not** callable by clients (revoked 2026-12-19):
+`bootstrap_first_admin`, `grant_role`, `revoke_role`, `decide_role_request`,
+`cleanup_expired_holds`. They run only through the service role in server
+functions.
 
 ### Compensating controls
 - All bodies start with an explicit `auth.uid()` / `has_role` gate.
@@ -77,12 +81,17 @@ the body and must remain callable from the authenticated client role:
 - Application-layer authorization in `createServerFn` handlers
   (`requireSupabaseAuth` + role checks) double-gates the same operations
   before the RPC is reached.
+- Admin role checks in server functions read `user_roles` with the service
+  role and fail closed on error (SEO/GSC actions, export downloads).
 
 ### Drift triggers (re-open this risk if)
 - A new SECURITY DEFINER function is added to `public` without an
   authorization check in its body.
 - An existing function's gate is removed, weakened, or made conditional on
   client-supplied input.
+- Any of `bootstrap_first_admin`, `grant_role`, `revoke_role`,
+  `decide_role_request`, `cleanup_expired_holds` is granted back to
+  `authenticated` or `anon`.
 - The Supabase linter starts flagging a function not listed above.
 
 ## Security webhook test coverage
