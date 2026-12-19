@@ -174,3 +174,11 @@
     50% { box-shadow: 0 0 0 16px oklch(0.78 0.14 200 / 0); }
   }
 }
+
+@media print {
+  aside { display: none !important; }
+  .no-print { display: none !important; }
+  main { overflow: visible !important; }
+  .print-area { padding: 0 !important; max-width: none !important; }
+  .shadow-card { box-shadow: none !important; }
+}

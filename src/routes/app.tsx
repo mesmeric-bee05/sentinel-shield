@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Outlet, redirect, useRouterState } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { Activity, Bell, Calendar, FileSearch, Gauge, LayoutDashboard, LogOut, Mail, MailCheck, Map, MessageSquare, Search, ShieldCheck, Stethoscope, UserCog, Users, UsersRound, Video } from "lucide-react";
+import { Activity, Bell, Calendar, FileSearch, FileText, Gauge, LayoutDashboard, LogOut, Mail, MailCheck, Map, MessageSquare, Search, ShieldCheck, Stethoscope, UserCog, Users, UsersRound, Video } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -38,6 +38,7 @@ function AppShell() {
     { to: "/app/provider", label: "Clinician", icon: Stethoscope, show: isProvider },
     { to: "/app/admin", label: "Operations", icon: Users, show: isAdmin },
     { to: "/app/admin/bookings", label: "Bookings", icon: FileSearch, show: isAdmin },
+    { to: "/app/admin/report", label: "System report", icon: FileText, show: isAdmin },
     { to: "/app/admin/geo", label: "Geo intel", icon: Map, show: isAdmin },
     { to: "/app/admin/chw", label: "CHW mesh", icon: UsersRound, show: isAdmin },
     { to: "/app/admin/chw-queue", label: "CHW queue", icon: UsersRound, show: isAdmin },
