@@ -11,15 +11,32 @@ import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
 // builds keep the default cloudflare-module preset.
 const isVercel = process.env.VERCEL === "1" || process.env.VERCEL === "true";
 
+// @lovable.dev/mcp-js lazily imports the Cloudflare-only "cloudflare:workers"
+// module inside a try/catch for metrics env lookup. On non-Cloudflare hosts
+// (Vercel/Node) resolve it to an empty stub so Rollup/Nitro can bundle the app;
+// the code then falls back to process.env.
+function cloudflareWorkersStub() {
+  const id = "\0cloudflare-workers-stub";
+  return {
+    name: "cloudflare-workers-stub",
+    enforce: "pre" as const,
+    resolveId(source: string) {
+      if (source === "cloudflare:workers") return id;
+      return null;
+    },
+    load(source: string) {
+      if (source === id) return "export const env = undefined; export default { env };";
+      return null;
+    },
+  };
+}
+
 export default defineConfig({
   ...(isVercel ? { nitro: { preset: "vercel" } } : {}),
   vite: {
-    plugins: [mcpPlugin()],
+    plugins: [cloudflareWorkersStub(), mcpPlugin()],
     build: {
       rollupOptions: {
-        // @lovable.dev/mcp-js lazily imports the Cloudflare-only module for
-        // metrics env lookup inside a try/catch. Keep it external so non-
-        // Cloudflare hosts (Vercel/Node) can bundle and fall back to process.env.
         external: ["cloudflare:workers"],
       },
     },
