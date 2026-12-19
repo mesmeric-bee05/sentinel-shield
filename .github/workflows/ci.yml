@@ -83,3 +83,6 @@ jobs:
 
       - name: Nov 1 security fix regressions
         run: bun run test:nov1-fixes
+
+      - name: Dec 19 access-hardening regressions
+        run: bun run test:dec19-fixes
