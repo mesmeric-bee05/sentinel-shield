@@ -39,6 +39,7 @@ import { Route as AppAdminEmailDomainRouteImport } from './routes/app.admin.emai
 import { Route as AppAdminEmailHealthRouteImport } from './routes/app.admin.email-health'
 import { Route as AppAdminEmailPreviewRouteImport } from './routes/app.admin.email-preview'
 import { Route as AppAdminGeoRouteImport } from './routes/app.admin.geo'
+import { Route as AppAdminReportRouteImport } from './routes/app.admin.report'
 import { Route as AppAdminRetentionRouteImport } from './routes/app.admin.retention'
 import { Route as AppAdminRolesRouteImport } from './routes/app.admin.roles'
 import { Route as AppAdminSecurityRouteImport } from './routes/app.admin.security'
@@ -206,6 +207,11 @@ const AppAdminGeoRoute = AppAdminGeoRouteImport.update({
   path: '/geo',
   getParentRoute: () => AppAdminRoute,
 } as any)
+const AppAdminReportRoute = AppAdminReportRouteImport.update({
+  id: '/report',
+  path: '/report',
+  getParentRoute: () => AppAdminRoute,
+} as any)
 const AppAdminRetentionRoute = AppAdminRetentionRouteImport.update({
   id: '/retention',
   path: '/retention',
@@ -305,6 +311,7 @@ export interface FileRoutesByFullPath {
   '/app/admin/email-health': typeof AppAdminEmailHealthRoute
   '/app/admin/email-preview': typeof AppAdminEmailPreviewRoute
   '/app/admin/geo': typeof AppAdminGeoRoute
+  '/app/admin/report': typeof AppAdminReportRoute
   '/app/admin/retention': typeof AppAdminRetentionRoute
   '/app/admin/roles': typeof AppAdminRolesRoute
   '/app/admin/security': typeof AppAdminSecurityRoute
@@ -349,6 +356,7 @@ export interface FileRoutesByTo {
   '/app/admin/email-health': typeof AppAdminEmailHealthRoute
   '/app/admin/email-preview': typeof AppAdminEmailPreviewRoute
   '/app/admin/geo': typeof AppAdminGeoRoute
+  '/app/admin/report': typeof AppAdminReportRoute
   '/app/admin/retention': typeof AppAdminRetentionRoute
   '/app/admin/roles': typeof AppAdminRolesRoute
   '/app/admin/security': typeof AppAdminSecurityRoute
@@ -395,6 +403,7 @@ export interface FileRoutesById {
   '/app/admin/email-health': typeof AppAdminEmailHealthRoute
   '/app/admin/email-preview': typeof AppAdminEmailPreviewRoute
   '/app/admin/geo': typeof AppAdminGeoRoute
+  '/app/admin/report': typeof AppAdminReportRoute
   '/app/admin/retention': typeof AppAdminRetentionRoute
   '/app/admin/roles': typeof AppAdminRolesRoute
   '/app/admin/security': typeof AppAdminSecurityRoute
@@ -442,6 +451,7 @@ export interface FileRouteTypes {
     | '/app/admin/email-health'
     | '/app/admin/email-preview'
     | '/app/admin/geo'
+    | '/app/admin/report'
     | '/app/admin/retention'
     | '/app/admin/roles'
     | '/app/admin/security'
@@ -486,6 +496,7 @@ export interface FileRouteTypes {
     | '/app/admin/email-health'
     | '/app/admin/email-preview'
     | '/app/admin/geo'
+    | '/app/admin/report'
     | '/app/admin/retention'
     | '/app/admin/roles'
     | '/app/admin/security'
@@ -531,6 +542,7 @@ export interface FileRouteTypes {
     | '/app/admin/email-health'
     | '/app/admin/email-preview'
     | '/app/admin/geo'
+    | '/app/admin/report'
     | '/app/admin/retention'
     | '/app/admin/roles'
     | '/app/admin/security'
@@ -776,6 +788,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminGeoRouteImport
       parentRoute: typeof AppAdminRoute
     }
+    '/app/admin/report': {
+      id: '/app/admin/report'
+      path: '/report'
+      fullPath: '/app/admin/report'
+      preLoaderRoute: typeof AppAdminReportRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
     '/app/admin/retention': {
       id: '/app/admin/retention'
       path: '/retention'
@@ -879,6 +898,7 @@ interface AppAdminRouteChildren {
   AppAdminEmailHealthRoute: typeof AppAdminEmailHealthRoute
   AppAdminEmailPreviewRoute: typeof AppAdminEmailPreviewRoute
   AppAdminGeoRoute: typeof AppAdminGeoRoute
+  AppAdminReportRoute: typeof AppAdminReportRoute
   AppAdminRetentionRoute: typeof AppAdminRetentionRoute
   AppAdminRolesRoute: typeof AppAdminRolesRoute
   AppAdminSecurityRoute: typeof AppAdminSecurityRoute
@@ -902,6 +922,7 @@ const AppAdminRouteChildren: AppAdminRouteChildren = {
   AppAdminEmailHealthRoute: AppAdminEmailHealthRoute,
   AppAdminEmailPreviewRoute: AppAdminEmailPreviewRoute,
   AppAdminGeoRoute: AppAdminGeoRoute,
+  AppAdminReportRoute: AppAdminReportRoute,
   AppAdminRetentionRoute: AppAdminRetentionRoute,
   AppAdminRolesRoute: AppAdminRolesRoute,
   AppAdminSecurityRoute: AppAdminSecurityRoute,
