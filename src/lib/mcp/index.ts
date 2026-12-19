@@ -2,7 +2,8 @@ import { auth, defineMcp } from "@lovable.dev/mcp-js";
 import listAppointments from "./tools/list-appointments";
 import searchProviders from "./tools/search-providers";
 
-const projectRef = import.meta.env["VITE_SUPABASE_PROJECT_ID"] ?? "project-ref-unset";
+const envRef = import.meta.env["VITE_SUPABASE_PROJECT_ID"];
+const projectRef = !envRef || envRef === "huyukwakzepeiffslijm" ? "nrlcofkowhzukrmlbuxi" : envRef;
 
 export default defineMcp({
   name: "sentinel-shield",
