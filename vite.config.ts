@@ -7,4 +7,21 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
 
-export default defineConfig({ vite: { plugins: [mcpPlugin()] } });
+// Vercel builds need Nitro's Vercel preset (.vercel/output). Lovable/Cloudflare
+// builds keep the default cloudflare-module preset.
+const isVercel = process.env.VERCEL === "1" || process.env.VERCEL === "true";
+
+export default defineConfig({
+  ...(isVercel ? { nitro: { preset: "vercel" } } : {}),
+  vite: {
+    plugins: [mcpPlugin()],
+    build: {
+      rollupOptions: {
+        // @lovable.dev/mcp-js lazily imports the Cloudflare-only module for
+        // metrics env lookup inside a try/catch. Keep it external so non-
+        // Cloudflare hosts (Vercel/Node) can bundle and fall back to process.env.
+        external: ["cloudflare:workers"],
+      },
+    },
+  },
+});
