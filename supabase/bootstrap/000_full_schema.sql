@@ -1640,3 +1640,19 @@ CREATE POLICY "admins update alert settings"
 
 GRANT SELECT, UPDATE ON public.admin_alert_settings TO authenticated;
 GRANT ALL ON public.admin_alert_settings TO service_role;
+
+-- ---------------------------------------------------------------------------
+-- Backfill auth users that were created before this schema existed.
+-- New sign-ups are handled automatically by the on_auth_user_created trigger.
+-- ---------------------------------------------------------------------------
+INSERT INTO public.profiles (id, full_name, email)
+SELECT u.id,
+       COALESCE(u.raw_user_meta_data->>'full_name', split_part(u.email, '@', 1)),
+       u.email
+FROM auth.users u
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.user_roles (user_id, role)
+SELECT u.id, 'patient'::public.app_role
+FROM auth.users u
+ON CONFLICT (user_id, role) DO NOTHING;
