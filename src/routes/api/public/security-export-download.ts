@@ -36,6 +36,19 @@ export const Route = createFileRoute("/api/public/security-export-download")({
 
         if (error) return deny("lookup_failed", 500);
         if (!job) return deny("job_not_found", 404);
+
+        // Re-check the actor's current role: a link minted while the user was an
+        // admin must stop working as soon as that role is removed.
+        const { data: stillAdmin, error: roleError } = await db
+          .from("user_roles")
+          .select("user_id")
+          .eq("user_id", verified.actorId)
+          .eq("role", "admin")
+          .limit(1)
+          .maybeSingle();
+        if (roleError) return deny("role_lookup_failed", 500);
+        if (!stillAdmin) return deny("actor_not_admin");
+
         if (job.download_token_hash !== verified.tokenHash) return deny("token_revoked");
         if (job.download_token_actor && job.download_token_actor !== verified.actorId) return deny("actor_mismatch");
         if (job.download_consumed_at) return deny("token_already_used", 410);

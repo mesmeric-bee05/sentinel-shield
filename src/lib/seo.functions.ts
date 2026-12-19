@@ -5,6 +5,21 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const SITE = "https://harmony-forge-nexus.lovable.app";
 
+// Authoritative admin check for this module. Reads user_roles with the service
+// role and fails closed on any error, so outbound Google calls and SEO audits
+// can only ever be triggered by a current administrator.
+async function isAdminUser(userId: string): Promise<boolean> {
+  if (!userId) return false;
+  const { data, error } = await supabaseAdmin
+    .from("user_roles")
+    .select("user_id")
+    .eq("user_id", userId)
+    .eq("role", "admin")
+    .limit(1)
+    .maybeSingle();
+  return !error && !!data;
+}
+
 // ---------------- GSC connector ----------------
 
 const GATEWAY = "https://connector-gateway.lovable.dev/google_search_console";
@@ -47,7 +62,7 @@ async function logGsc(opts: {
 export const getSeoSettings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    const isAdmin = await isAdminUser(context.userId);
     if (!isAdmin) return { settings: null, error: "Forbidden" as const };
     const { data } = await supabaseAdmin.from("seo_settings")
       .select("gsc_meta_token, gsc_site_url, gsc_verified_at, gsc_sitemap_submitted_at, updated_at")
@@ -58,7 +73,7 @@ export const getSeoSettings = createServerFn({ method: "GET" })
 export const getGscState = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    const isAdmin = await isAdminUser(context.userId);
     if (!isAdmin) return { error: "Forbidden" as const };
     const connected = gscHeaders() !== null;
     const { data: settings } = await supabaseAdmin.from("seo_settings").select("*").eq("id", 1).single();
@@ -71,7 +86,7 @@ export const requestGscToken = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => TokenInput.parse(d))
   .handler(async ({ data, context }) => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    const isAdmin = await isAdminUser(context.userId);
     if (!isAdmin) return { error: "Forbidden" as const };
     const headers = gscHeaders();
     if (!headers) return { error: "Google Search Console connector not linked." };
@@ -105,7 +120,7 @@ export const requestGscToken = createServerFn({ method: "POST" })
 export const verifyAndSubmitSite = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    const isAdmin = await isAdminUser(context.userId);
     if (!isAdmin) return { error: "Forbidden" as const };
     const headers = gscHeaders();
     if (!headers) return { error: "Google Search Console connector not linked." };
@@ -157,7 +172,7 @@ export const verifyAndSubmitSite = createServerFn({ method: "POST" })
 export const resubmitSitemap = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    const isAdmin = await isAdminUser(context.userId);
     if (!isAdmin) return { error: "Forbidden" as const };
     const headers = gscHeaders();
     if (!headers) return { error: "Google Search Console connector not linked." };
@@ -188,7 +203,7 @@ export const resubmitSitemap = createServerFn({ method: "POST" })
 export const listGscHistory = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    const isAdmin = await isAdminUser(context.userId);
     if (!isAdmin) return { error: "Forbidden" as const, rows: [] };
     const { data } = await supabaseAdmin.from("gsc_republish_log")
       .select("id, kind, status, http_status, error_message, duration_ms, site_url, created_at")
@@ -232,7 +247,7 @@ async function fetchText(url: string): Promise<{ ok: boolean; text: string; stat
 export const runSeoAudit = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    const isAdmin = await isAdminUser(context.userId);
     if (!isAdmin) {
       const now = new Date().toISOString();
       return {
@@ -375,7 +390,7 @@ export const runSeoAudit = createServerFn({ method: "GET" })
 export const listSeoAuditRuns = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    const isAdmin = await isAdminUser(context.userId);
     if (!isAdmin) return { error: "Forbidden" as const, rows: [] };
     const { data } = await supabaseAdmin.from("seo_audit_runs")
       .select("id, started_at, finished_at, duration_ms, summary")

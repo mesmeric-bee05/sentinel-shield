@@ -12,7 +12,12 @@ export const holdSlot = createServerFn({ method: "POST" })
   }).parse(d))
   .handler(async ({ data, context }) => {
     const start = new Date(data.startsAtIso);
-    const end = new Date(start.getTime() + data.durationMinutes * 60_000);
+    const startMs = start.getTime();
+    // Holds are only valid for near-term appointments (max 90 days ahead).
+    if (!Number.isFinite(startMs) || startMs < Date.now() - 60_000 || startMs > Date.now() + 90 * 24 * 3600 * 1000) {
+      return { ok: false, reason: "invalid_start", holdId: null, expiresAt: null };
+    }
+    const end = new Date(startMs + data.durationMinutes * 60_000);
     const { data: r, error } = await context.supabase.rpc("acquire_slot_hold", {
       _provider_id: data.providerId,
       _starts_at: start.toISOString(),

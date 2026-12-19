@@ -56,8 +56,9 @@ export const listAssignments = createServerFn({ method: "POST" })
     const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
     const { data: isProv } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "provider" });
     const { data: meWorker } = await supabaseAdmin
-      .from("chw_workers").select("id").eq("user_id", context.userId).maybeSingle();
-    const isChw = !!meWorker;
+      .from("chw_workers").select("id, is_active").eq("user_id", context.userId).maybeSingle();
+    // Removed (inactive) workers no longer count as workers for access checks.
+    const isChw = !!meWorker && meWorker.is_active === true;
 
     if (!data.onlyMine && !isAdmin && !isProv && !isChw) {
       return { assignments: [], error: "forbidden" as const };
@@ -70,7 +71,7 @@ export const listAssignments = createServerFn({ method: "POST" })
       .limit(200);
     if (data.status) q = q.eq("status", data.status as "pending");
     if (data.onlyMine) {
-      if (!meWorker) return { assignments: [], error: null as string | null };
+      if (!meWorker || meWorker.is_active !== true) return { assignments: [], error: null as string | null };
       q = q.eq("chw_id", meWorker.id);
     } else if (isProv && !isAdmin) {
       // Scope providers to assignments for patients they actually treat (via appointments).
@@ -128,6 +129,17 @@ export const dispatchAssignment = createServerFn({ method: "POST" })
         .from("appointments").select("id", { count: "exact", head: true })
         .eq("provider_id", prov.id).eq("patient_id", data.patient_id);
       if (!count) return { ok: false, error: "forbidden", assignment: null };
+    }
+
+    // A preferred worker must be an existing, active community health worker.
+    if (data.preferred_chw_id) {
+      const { data: preferred } = await supabaseAdmin
+        .from("chw_workers")
+        .select("id")
+        .eq("id", data.preferred_chw_id)
+        .eq("is_active", true)
+        .maybeSingle();
+      if (!preferred) return { ok: false, error: "invalid_worker", assignment: null };
     }
 
     // Auto-route: pick nearest active CHW if none preferred and we have coords.
@@ -189,8 +201,8 @@ export const updateAssignmentStatus = createServerFn({ method: "POST" })
 
     let chwId: string | null = null;
     if (!isAdmin) {
-      const { data: me } = await supabaseAdmin.from("chw_workers").select("id").eq("user_id", context.userId).maybeSingle();
-      if (!me || me.id !== assignment.chw_id) return { ok: false, error: "forbidden" };
+      const { data: me } = await supabaseAdmin.from("chw_workers").select("id, is_active").eq("user_id", context.userId).maybeSingle();
+      if (!me || me.is_active !== true || me.id !== assignment.chw_id) return { ok: false, error: "forbidden" };
       chwId = me.id;
     } else {
       chwId = assignment.chw_id as string | null;
